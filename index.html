@@ -250,6 +250,103 @@
       align-items: center;
     }
 
+    /* MODE 1/2: 105 + 12 + 116 + 12 + 105 = 350px。盤面と左右端をそろえる。 */
+    .game-container.touch-mode-12 {
+      touch-action: none;
+    }
+    .controls-container.mode12 {
+      width: 350px;
+      max-width: 350px;
+      margin-top: -38px;
+      gap: 4px;
+      position: relative;
+      z-index: 3;
+    }
+    .controls-row.mode12 {
+      display: grid;
+      grid-template-columns: 105px 116px 105px;
+      gap: 12px;
+      height: 110px;
+      align-items: stretch;
+    }
+    .lr-pair {
+      display: flex;
+      gap: 0;
+      width: 105px;
+      height: 110px;
+      position: relative;
+      touch-action: none;
+    }
+    .lr-pair .touch-btn {
+      flex: 1 1 0;
+      min-width: 0;
+      border-radius: 0;
+      font-size: 13px;
+    }
+    .lr-pair .touch-btn:first-child {
+      border-radius: 8px 0 0 8px;
+    }
+    .lr-pair .touch-btn:last-child {
+      border-left: 0;
+      border-radius: 0 8px 8px 0;
+    }
+    .lr-pair .touch-btn:active:not(:disabled),
+    .lr-pair .touch-btn.is-pressed:not(:disabled) {
+      transform: none;
+    }
+    .mode12-side {
+      width: 105px;
+      height: 110px;
+      position: relative;
+    }
+    .mode12-hold {
+      position: absolute;
+      right: 0;
+      bottom: 118px;
+      width: 105px;
+      height: 64px;
+      background: rgba(20, 30, 50, 0.95);
+      border: 1.5px solid #38bdf8;
+      color: #38bdf8;
+      border-radius: 8px;
+      font-weight: 900;
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      z-index: 4;
+    }
+    .mode12-rotate {
+      background: rgba(20, 30, 50, 0.95);
+      border-radius: 10px;
+      width: 100%;
+      height: 100%;
+      font-weight: 900;
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    .mode12-drop {
+      background: rgba(56, 189, 248, 0.2);
+      border: 1.5px solid rgba(56, 189, 248, 0.6);
+      color: #f8fafc;
+      border-radius: 8px;
+      width: 350px;
+      height: 44px;
+      font-weight: bold;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      box-shadow: inset 0 0 10px rgba(56,189,248,0.15);
+    }
+
     .touch-btn {
       background: var(--card-bg);
       border: 1px solid rgba(255, 255, 255, 0.2);
@@ -656,9 +753,11 @@
 
       <div style="display: flex; flex-direction: row; align-items: center; justify-content: space-between; width: 100%; gap: 8px;">
         <canvas id="testScoreGraphCanvas" width="220" height="90" style="background:#020617; border-radius:4px; display:block; flex-shrink: 0;"></canvas>
-        <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; width: 36px; height: 90px; background: #020617; border-radius: 4px; border: 1px solid rgba(56,189,248,0.3); padding: 2px;">
+        <div style="display: flex; flex-direction: column; align-items: center; justify-content: center;">
           <div style="font-size: 7px; color: #94a3b8; font-family: monospace; margin-bottom: 2px;">REPLAY</div>
-          <canvas id="microReplayCanvas" width="4" height="20" style="width: 20px; height: 75px; background:#020617; image-rendering: pixelated; object-fit: fill;"></canvas>
+          <div style="border: 1px solid rgba(56,189,248,0.3); border-radius: 2px; line-height: 0; background: #020617;">
+            <canvas id="microReplayCanvas" width="4" height="18" title="クリックで落下アニメーション再生（120セル/秒）" style="width: 20px; height: 90px; display: block; background:#020617; image-rendering: pixelated; cursor: pointer;"></canvas>
+          </div>
         </div>
       </div>
     </div>
@@ -708,7 +807,7 @@
 
       <!-- Main Board / Drop Lane -->
       <div class="canvas-wrapper" id="boardWrapper">
-        <canvas id="board" width="112" height="560"></canvas>
+        <canvas id="board" width="112" height="504"></canvas>
       </div>
 
       <!-- Next Panel & Stats -->
@@ -769,6 +868,10 @@
       <div class="toggle-option" id="touchModeRow">
         <span>TOUCH CONTROL MODE</span>
         <button class="menu-btn" id="btnToggleTouchMode" style="padding: 4px 8px; font-size: 11px;">MODE 1</button>
+      </div>
+      <div class="toggle-option" id="touchHapticsRow">
+        <span id="touchHapticsLabel">TOUCH HAPTICS</span>
+        <input type="checkbox" class="toggle-switch" id="optTouchHaptics">
       </div>
       <div class="toggle-option">
         <span>NEXT PREVIEW</span>
@@ -832,8 +935,10 @@
       sound: true,
       music: true,
       perf: false,
-      touchControls: false,
+      // スマホ・タブレット（粗いポインタ）では最初からボタン表示
+      touchControls: window.matchMedia('(pointer: coarse)').matches,
       touchMode: 1,
+      touchHaptics: safeGetStorage('combotime-touch-haptics', '0') === '1',
       showNext: true,
       enableHold: true,
       enableCombo: true,
@@ -1035,6 +1140,8 @@
     let audioCtx = null;
     let bgmStep = 0;
     let bgmTimer = null;
+    let bgmGeneration = 0;
+    let bgmNextNoteTime = 0;
     const TEMPO_SCALE = 1.35;
 
     function initAudio() {
@@ -1121,64 +1228,71 @@
       return (level - 1) % songs.length;
     }
 
-    function startBGM() {
+    function startBGM(resetStep = false) {
       stopBGM();
       if (!options.music) return;
       if (!initAudio()) return;
-      bgmStep = 0;
+      if (resetStep) bgmStep = 0;
+      const generation = bgmGeneration;
+      bgmNextNoteTime = audioCtx.currentTime;
 
       const playNextNote = () => {
-        if (!options.music || isPaused || isGameOver || !gameStarted) return;
+        if (generation !== bgmGeneration ||
+            !options.music || isPaused || isGameOver || !gameStarted) return;
         const songIdx = getCurrentSongIndex();
         const currentMelody = songs[songIdx];
-        const note = currentMelody[bgmStep];
+        const note = currentMelody[bgmStep % currentMelody.length];
         const scaledDuration = (note.d / TEMPO_SCALE);
+        // Schedule against the audio clock, not accumulated setTimeout
+        // delays, so tempo does not drift and pause/resume keeps its place.
+        const noteTime = Math.max(audioCtx.currentTime, bgmNextNoteTime);
+        bgmNextNoteTime = noteTime + scaledDuration;
 
-        if (audioCtx) {
-          try {
-            if (note.m > 0) {
-              const oscM = audioCtx.createOscillator();
-              const gainM = audioCtx.createGain();
-              oscM.type = 'square';
-              oscM.frequency.setValueAtTime(note.m, audioCtx.currentTime);
-              gainM.gain.setValueAtTime(0.04, audioCtx.currentTime);
-              gainM.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + scaledDuration * 0.85);
-              oscM.connect(gainM);
-              gainM.connect(audioCtx.destination);
-              oscM.start();
-              oscM.stop(audioCtx.currentTime + scaledDuration * 0.85);
-            }
+        try {
+          if (note.m > 0) {
+            const oscM = audioCtx.createOscillator();
+            const gainM = audioCtx.createGain();
+            oscM.type = 'square';
+            oscM.frequency.setValueAtTime(note.m, noteTime);
+            gainM.gain.setValueAtTime(0.04, noteTime);
+            gainM.gain.exponentialRampToValueAtTime(
+              0.0001, noteTime + scaledDuration * 0.85);
+            oscM.connect(gainM);
+            gainM.connect(audioCtx.destination);
+            oscM.start(noteTime);
+            oscM.stop(noteTime + scaledDuration * 0.85);
+          }
 
-            if (note.b > 0) {
-              const oscB = audioCtx.createOscillator();
-              const gainB = audioCtx.createGain();
-              oscB.type = 'triangle';
-              oscB.frequency.setValueAtTime(note.b, audioCtx.currentTime);
-              gainB.gain.setValueAtTime(0.07, audioCtx.currentTime);
-              gainB.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + scaledDuration * 0.9);
-              oscB.connect(gainB);
-              gainB.connect(audioCtx.destination);
-              oscB.start();
-              oscB.stop(audioCtx.currentTime + scaledDuration * 0.9);
-            }
+          if (note.b > 0) {
+            const oscB = audioCtx.createOscillator();
+            const gainB = audioCtx.createGain();
+            oscB.type = 'triangle';
+            oscB.frequency.setValueAtTime(note.b, noteTime);
+            gainB.gain.setValueAtTime(0.07, noteTime);
+            gainB.gain.exponentialRampToValueAtTime(
+              0.0001, noteTime + scaledDuration * 0.9);
+            oscB.connect(gainB);
+            gainB.connect(audioCtx.destination);
+            oscB.start(noteTime);
+            oscB.stop(noteTime + scaledDuration * 0.9);
+          }
 
-            if (note.p === 'k') playNoise(0.08, 0.12, 'kick');
-            else if (note.p === 's') playNoise(0.06, 0.08, 'snare');
-            else if (note.p === 'h') playNoise(0.03, 0.04, 'hihat');
+          if (note.p === 'k') playNoise(0.08, 0.12, 'kick');
+          else if (note.p === 's') playNoise(0.06, 0.08, 'snare');
+          else if (note.p === 'h') playNoise(0.03, 0.04, 'hihat');
+        } catch(e) {}
 
-          } catch(e) {}
-        }
-
-        bgmStep++;
-        if (bgmStep >= currentMelody.length) {
-          bgmStep = 0;
-        }
-        bgmTimer = setTimeout(playNextNote, scaledDuration * 1000);
+        bgmStep = (bgmStep + 1) % currentMelody.length;
+        bgmTimer = setTimeout(
+          playNextNote,
+          Math.max(0, (bgmNextNoteTime - audioCtx.currentTime) * 1000));
       };
       playNextNote();
     }
 
     function stopBGM() {
+      // Invalidate any callback that was already queued.
+      bgmGeneration++;
       if (bgmTimer) {
         clearTimeout(bgmTimer);
         bgmTimer = null;
@@ -1220,9 +1334,10 @@
     };
 
     const COLS = 4;
-    const ROWS = 20;
+    const ROWS = 18; // GB版（4x18）とゲーム性を揃えるため 20→18
     const BLOCK_SIZE = 28;
     const LONG_PRESS_MS = 250; // 250ms長押し閾値
+    const SCORE_CAP = 999900000000; // GB版と同じ9999億カンスト
 
     const SHAPES = {
       I: [[0,0,0,0], [1,1,1,1], [0,0,0,0], [0,0,0,0]],
@@ -1291,6 +1406,7 @@
 
     let grid = Array(ROWS).fill(null).map(() => Array(COLS).fill(0));
     let score = 0;
+    function addScore(points) { score = Math.min(SCORE_CAP, score + points); }
     let lines = 0;
     let level = 1;
 
@@ -1337,8 +1453,14 @@
     let initials = ['A', 'A', 'A'];
     let initialIndex = 0;
 
-    let testScoreHistory = [];
-    let replayBoardHistory = [];
+    let testScoreHistory = []; // 表示用（ゲームオーバー時にイベントログから生成）
+    let replayBoardHistory = []; // 表示用（同上）
+    let replayPieceHistory = []; // 表示用: 各フレームで確定したピース情報
+    // 全履歴はピース確定イベント（3バイト/ピース）で保持する。
+    // 盤面・スコア・コンボはゲームオーバー時に再現計算する。
+    let eventLog = new Uint8Array(3 * 1024);
+    let eventCount = 0;
+    let scoreAtLastLock = 0;
     let replayAnimationFrame = null;
 
     let allClearAnim = null;
@@ -1506,9 +1628,143 @@
       dropInterval = speeds[idx];
     }
 
-    function recordBoardSnapshot() {
-      const snapshot = grid.map(row => [...row]);
-      replayBoardHistory.push(snapshot);
+    const CELL_COLORS = Object.values(COLORS);
+    const PIECE_TYPES = 'IJLOSTZ';
+
+    // ピース確定を3バイトで記録する:
+    //   byte0: 種類(3bit) | 回転(2bit) | コンボ有効(1bit)
+    //   byte1: x+4(3bit) | (gridY+4)(5bit)
+    //   byte2: 前回確定からの落下得点（ソフト/ハードドロップ分）
+    function recordLockEvent() {
+      if ((eventCount + 1) * 3 > eventLog.length) {
+        const grown = new Uint8Array(eventLog.length * 2);
+        grown.set(eventLog);
+        eventLog = grown;
+      }
+      const dropGain = Math.max(0, Math.min(255, score - scoreAtLastLock));
+      const o = eventCount * 3;
+      eventLog[o] = PIECE_TYPES.indexOf(piece.type)
+        | (piece.rotationState << 3)
+        | (options.enableCombo ? 32 : 0);
+      eventLog[o + 1] = (piece.x + 4) | ((piece.gridY + 4) << 3);
+      eventLog[o + 2] = dropGain;
+      eventCount++;
+    }
+
+    // クラッシュ対策: ランクイン圏内に入ったら進行中スコアを都度保存する。
+    // 次回起動時に残っていれば、イニシャル入力から復旧できる。
+    function saveInProgress() {
+      const scores = getHighScores(currentDifficulty);
+      const lowest = scores.length > 0 ? scores[scores.length - 1].score : 0;
+      if (score > lowest) {
+        safeSetStorage('combotime_inprogress', {
+          difficulty: currentDifficulty, score: score,
+          level: level, maxCombo: maxCombo, lines: lines
+        });
+      } else {
+        try { localStorage.removeItem('combotime_inprogress'); } catch (e) {}
+      }
+    }
+    function clearInProgress() {
+      try { localStorage.removeItem('combotime_inprogress'); } catch (e) {}
+    }
+
+    // イベントログを再生して、表示用フレーム（盤面＋スコア推移）を生成する。
+    // 全イベントを計算し、表示フレームも全件生成する。
+    function buildHistoryFrames() {
+      testScoreHistory = [];
+      replayBoardHistory = [];
+      replayPieceHistory = [];
+      const board = new Uint8Array(ROWS * COLS);
+      let simScore = 0, simLines = 0, simLevel = 1, simCombo = 0;
+      let simBonus = false;
+      const baseLinePoints = [0, 100, 300, 500, 800];
+
+      function pushFrame(snapshot, pieceInfo = null) {
+        replayBoardHistory.push(snapshot);
+        replayPieceHistory.push(pieceInfo);
+        testScoreHistory.push({
+          dropCount: simLines, score: simScore, level: simLevel, combo: simCombo
+        });
+      }
+      pushFrame(new Uint8Array(ROWS * COLS));
+
+      for (let i = 0; i < eventCount; i++) {
+        const o = i * 3;
+        const typeIndex = eventLog[o] & 7;
+        const rotation = (eventLog[o] >> 3) & 3;
+        const comboEnabled = (eventLog[o] & 32) !== 0;
+        const px = (eventLog[o + 1] & 7) - 4;
+        const py = (eventLog[o + 1] >> 3) - 4;
+        const dropGain = eventLog[o + 2];
+
+        let matrix = SHAPES[PIECE_TYPES[typeIndex]];
+        for (let r = 0; r < rotation; r++) matrix = rotateMatrix(matrix, 1);
+        matrix.forEach((row, y) => {
+          row.forEach((value, x) => {
+            if (value !== 0) {
+              const tx = px + x, ty = py + y;
+              if (ty >= 0 && ty < ROWS && tx >= 0 && tx < COLS) {
+                board[ty * COLS + tx] = typeIndex + 1;
+              }
+            }
+          });
+        });
+
+        simScore = Math.min(SCORE_CAP, simScore + dropGain);
+
+        const fullRows = [];
+        for (let y = 0; y < ROWS; y++) {
+          let full = true;
+          for (let x = 0; x < COLS; x++) {
+            if (board[y * COLS + x] === 0) { full = false; break; }
+          }
+          if (full) fullRows.push(y);
+        }
+
+        const pieceInfo = { typeIndex, rotation, px, py };
+        if (fullRows.length > 0) {
+          {
+            // 消える行を白表示した消去直前フレーム
+            const highlight = new Uint8Array(board);
+            fullRows.forEach(y => {
+              for (let x = 0; x < COLS; x++) highlight[y * COLS + x] += 8;
+            });
+            pushFrame(highlight, pieceInfo);
+          }
+          // 詰める
+          const kept = [];
+          for (let y = 0; y < ROWS; y++) {
+            if (!fullRows.includes(y)) {
+              kept.push(board.slice(y * COLS, (y + 1) * COLS));
+            }
+          }
+          board.fill(0);
+          kept.forEach((rowData, idx) => {
+            board.set(rowData, (ROWS - kept.length + idx) * COLS);
+          });
+
+          if (comboEnabled) simCombo++;
+          const count = comboEnabled ? simCombo : 1;
+          const bonus = (comboEnabled && count > 1) ? (count - 1) * 50 : 0;
+          let gain = (baseLinePoints[fullRows.length] * simLevel + bonus)
+            * count * simLevel;
+          const allClear = board.every(cell => cell === 0);
+          if (allClear) {
+            gain *= 15;
+            simBonus = true;
+          } else {
+            simBonus = false;
+          }
+          simScore = Math.min(SCORE_CAP, simScore + gain);
+          simLines += fullRows.length;
+          simLevel = Math.floor(simLines / 10) + 1;
+        } else if (!simBonus) {
+          simCombo = 0;
+        }
+
+        pushFrame(new Uint8Array(board), pieceInfo);
+      }
     }
 
     function resetGame() {
@@ -1542,9 +1798,12 @@
       initialScreen.classList.add('hidden');
       initialScreen.classList.remove('active');
 
-      testScoreHistory = [{ dropCount: 0, score: 0, level: 1, combo: 0 }];
+      testScoreHistory = [];
       replayBoardHistory = [];
-      recordBoardSnapshot();
+      replayPieceHistory = [];
+      eventCount = 0;
+      scoreAtLastLock = 0;
+      clearInProgress();
 
       updateBoardDimensions();
       piece = getRandomPiece();
@@ -1558,7 +1817,7 @@
       renderTouchControls();
       hideModals();
       drawMysteryBackground(level);
-      startBGM();
+      startBGM(true);
     }
 
     function startGame() {
@@ -1647,7 +1906,7 @@
       if (!piece || isGameOver) return;
       while (!collide(grid, piece, 0, 1)) {
         piece.gridY++;
-        score += 2;
+        addScore(2);
       }
       piecePixelY = piece.gridY * BLOCK_SIZE;
       SFX.drop();
@@ -1674,6 +1933,10 @@
         softDropConsumed = true;
       }
       SFX.rotate();
+      // GB版と同じく、ホールドで出したピースが重なっていたらゲームオーバー
+      if (collide(grid, piece, 0, 0)) {
+        triggerGameOver();
+      }
     }
 
     // HOLDパネル：押下即時発動
@@ -1723,17 +1986,16 @@
         });
       });
 
+      recordLockEvent();
+
       if (isLockedOut) {
-        testScoreHistory.push({ dropCount: lines, score: score, level: level, combo: combo });
-        recordBoardSnapshot();
         triggerGameOver();
         return;
       }
 
       clearLines();
-
-      testScoreHistory.push({ dropCount: lines, score: score, level: level, combo: combo });
-      recordBoardSnapshot();
+      scoreAtLastLock = score;
+      saveInProgress();
 
       spawnNext();
     }
@@ -1769,6 +2031,8 @@
       document.getElementById('finalScoreText').innerText = 'SCORE: ' + score;
       document.getElementById('finalStatsText').innerText = `LEVEL: ${level} | MAX COMBO: ${maxCombo}`;
 
+      if (!isHighScore) clearInProgress();
+      buildHistoryFrames();
       startReplayAndGraphSync();
 
       if (isHighScore) {
@@ -1798,16 +2062,150 @@
       const traceScoreEl = document.getElementById('traceScoreDisplay');
       const traceComboEl = document.getElementById('traceComboDisplay');
 
-      let frameIndex = 0;
       const totalFrames = replayBoardHistory.length;
       if (totalFrames === 0) return;
 
+      let scores = getHighScores(currentDifficulty);
+      let maxHs = scores.length > 0 ? scores[0].score : 50000;
+      let targetScale = Math.max(maxHs, score, 1000);
+      let maxDrop = Math.max(testScoreHistory[testScoreHistory.length - 1].dropCount || 1, 1);
+      let maxComboVal = Math.max(maxCombo, 5);
+
+      // グラフの静的な部分は一度だけ描いて使い回す（全フレーム表示でも軽く）
+      const graphBase = document.createElement('canvas');
+      graphBase.width = graphCanvas.width;
+      graphBase.height = graphCanvas.height;
+      const bCtx = graphBase.getContext('2d');
+      bCtx.strokeStyle = 'rgba(255,255,255,0.08)';
+      bCtx.lineWidth = 1;
+      for (let i = 0; i <= 3; i++) {
+        let y = (graphCanvas.height / 3) * i;
+        bCtx.beginPath();
+        bCtx.moveTo(0, y);
+        bCtx.lineTo(graphCanvas.width, y);
+        bCtx.stroke();
+      }
+      if (testScoreHistory.length > 1) {
+        const barWidth = Math.max(1, (graphCanvas.width - 20) / testScoreHistory.length);
+        for (let i = 0; i < testScoreHistory.length; i++) {
+          let item = testScoreHistory[i];
+          let x = (item.dropCount / maxDrop) * (graphCanvas.width - 20) + 10;
+          let comboH = ((item.combo || 0) / maxComboVal) * 25;
+          bCtx.fillStyle = 'rgba(245, 158, 11, 0.4)';
+          bCtx.fillRect(x - barWidth / 2, graphCanvas.height - comboH, barWidth, comboH);
+        }
+        const lvlColors = ['#38bdf8', '#34d399', '#f59e0b', '#f43f5e', '#a855f7', '#06b6d4'];
+        for (let i = 0; i < testScoreHistory.length - 1; i++) {
+          let p1 = testScoreHistory[i];
+          let p2 = testScoreHistory[i + 1];
+          let x1 = (p1.dropCount / maxDrop) * (graphCanvas.width - 20) + 10;
+          let y1 = graphCanvas.height - (p1.score / targetScale) * (graphCanvas.height - 20) - 5;
+          let x2 = (p2.dropCount / maxDrop) * (graphCanvas.width - 20) + 10;
+          let y2 = graphCanvas.height - (p2.score / targetScale) * (graphCanvas.height - 20) - 5;
+          bCtx.beginPath();
+          bCtx.moveTo(x1, y1);
+          bCtx.lineTo(x2, y2);
+          bCtx.strokeStyle = lvlColors[(p2.level - 1) % lvlColors.length];
+          bCtx.lineWidth = 2;
+          bCtx.stroke();
+        }
+      }
+
+      let frameIndex = 0;
       let lastAnimTime = performance.now();
+      // クリックで落下アニメーション再生（120セル/秒）に切り替え、再クリックで通常再生へ。
+      // どちらも現在位置から即時に切り替える（最初からやり直さない）。
+      const FALL_CELLS_PER_SEC = 120; // 落下速度（セル/秒）。ピース間隔は距離で決まる
+      const slowTimeline = [];
+      const frameToSeg = new Array(totalFrames).fill(0);
+      {
+        let start = 0;
+        for (let i = 1; i < totalFrames; i++) {
+          const isPostClear = i > 1
+            && replayPieceHistory[i] === replayPieceHistory[i - 1];
+          if (isPostClear) {
+            frameToSeg[i] = slowTimeline.length - 1;
+            continue;
+          }
+          frameToSeg[i] = slowTimeline.length;
+          const info = replayPieceHistory[i];
+          const distance = info ? Math.max(info.py + 2, 1) : ROWS;
+          const dur = Math.max(distance / FALL_CELLS_PER_SEC * 1000, 1000 / 60);
+          slowTimeline.push({ frame: i, start, dur });
+          start += dur;
+        }
+      }
+      const slowTotalMs = Math.max(slowTimeline.reduce((sum, seg) => sum + seg.dur, 0), 1);
+      let slowMode = false;
+      let slowStart = 0;
+      let slowSegIndex = 0;
+      replayCanvas.onclick = () => {
+        const now = performance.now();
+        slowMode = !slowMode;
+        if (slowMode && slowTimeline.length > 0) {
+          slowSegIndex = Math.max(0, frameToSeg[frameIndex] || 0);
+          slowStart = now - slowTimeline[slowSegIndex].start;
+        }
+        lastAnimTime = now;
+      };
+
+      function drawBoard(boardState, fallingPiece, fallingY) {
+        rCtx.clearRect(0, 0, replayCanvas.width, replayCanvas.height);
+        if (boardState) {
+          for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+              const cellIndex = boardState[r * COLS + c];
+              if (cellIndex !== 0) {
+                rCtx.fillStyle = CELL_COLORS[(cellIndex > 8 ? cellIndex - 8 : cellIndex) - 1];
+                rCtx.fillRect(c, r, 1, 1);
+              }
+            }
+          }
+        }
+        if (fallingPiece) {
+          let matrix = SHAPES[PIECE_TYPES[fallingPiece.typeIndex]];
+          for (let r = 0; r < fallingPiece.rotation; r++) matrix = rotateMatrix(matrix, 1);
+          rCtx.fillStyle = CELL_COLORS[fallingPiece.typeIndex];
+          matrix.forEach((row, y) => {
+            row.forEach((value, x) => {
+              if (value !== 0) {
+                rCtx.fillRect(fallingPiece.px + x, fallingY + y, 1, 1);
+              }
+            });
+          });
+        }
+      }
 
       function stepReplay(now) {
-        if (now - lastAnimTime > 30) {
-          lastAnimTime = now;
-          frameIndex = (frameIndex + 1) % totalFrames;
+        let fallingPiece = null;
+        let fallingY = 0;
+        let boardState = null;
+
+        if (!slowMode) {
+          if (now - lastAnimTime > 30) {
+            lastAnimTime = now;
+            frameIndex = (frameIndex + 1) % totalFrames;
+          }
+          boardState = replayBoardHistory[frameIndex];
+        } else {
+          // 120セル/秒の等速落下を模擬する（白表示での保持なし）
+          const elapsed = (now - slowStart) % slowTotalMs;
+          if (elapsed < slowTimeline[slowSegIndex].start) slowSegIndex = 0;
+          while (slowSegIndex < slowTimeline.length - 1
+            && elapsed >= slowTimeline[slowSegIndex].start + slowTimeline[slowSegIndex].dur) {
+            slowSegIndex++;
+          }
+          const seg = slowTimeline[slowSegIndex];
+          const t = elapsed - seg.start;
+          frameIndex = seg.frame;
+          const info = replayPieceHistory[seg.frame];
+          if (t < seg.dur && info) {
+            boardState = replayBoardHistory[seg.frame - 1];
+            fallingPiece = info;
+            fallingY = -2 + (info.py + 2) * Math.min(1, t / seg.dur);
+          } else {
+            boardState = replayBoardHistory[seg.frame];
+          }
         }
 
         const currentData = testScoreHistory[frameIndex] || { score: 0, combo: 0, dropCount: 0, level: 1 };
@@ -1815,82 +2213,21 @@
         if (traceComboEl) traceComboEl.innerText = currentData.combo;
 
         gCtx.clearRect(0, 0, graphCanvas.width, graphCanvas.height);
-
-        let scores = getHighScores(currentDifficulty);
-        let maxHs = scores.length > 0 ? scores[0].score : 50000;
-        let targetScale = Math.max(maxHs, score, 1000);
-        let maxDrop = Math.max(testScoreHistory[testScoreHistory.length - 1].dropCount || 1, 1);
-        let maxComboVal = Math.max(...testScoreHistory.map(d => d.combo || 0), 5);
-
-        gCtx.strokeStyle = 'rgba(255,255,255,0.08)';
-        gCtx.lineWidth = 1;
-        for (let i = 0; i <= 3; i++) {
-          let y = (graphCanvas.height / 3) * i;
-          gCtx.beginPath();
-          gCtx.moveTo(0, y);
-          gCtx.lineTo(graphCanvas.width, y);
-          gCtx.stroke();
-        }
-
-        if (testScoreHistory.length > 1) {
-          const barWidth = Math.max(1, (graphCanvas.width - 20) / testScoreHistory.length);
-          for (let i = 0; i < testScoreHistory.length; i++) {
-            let item = testScoreHistory[i];
-            let x = (item.dropCount / maxDrop) * (graphCanvas.width - 20) + 10;
-            let comboH = ((item.combo || 0) / maxComboVal) * 25;
-            gCtx.fillStyle = 'rgba(245, 158, 11, 0.4)';
-            gCtx.fillRect(x - barWidth / 2, graphCanvas.height - comboH, barWidth, comboH);
-          }
-        }
-
-        if (testScoreHistory.length > 1) {
-          for (let i = 0; i < testScoreHistory.length - 1; i++) {
-            let p1 = testScoreHistory[i];
-            let p2 = testScoreHistory[i + 1];
-
-            let x1 = (p1.dropCount / maxDrop) * (graphCanvas.width - 20) + 10;
-            let y1 = graphCanvas.height - (p1.score / targetScale) * (graphCanvas.height - 20) - 5;
-            let x2 = (p2.dropCount / maxDrop) * (graphCanvas.width - 20) + 10;
-            let y2 = graphCanvas.height - (p2.score / targetScale) * (graphCanvas.height - 20) - 5;
-
-            gCtx.beginPath();
-            gCtx.moveTo(x1, y1);
-            gCtx.lineTo(x2, y2);
-
-            const lvlColors = ['#38bdf8', '#34d399', '#f59e0b', '#f43f5e', '#a855f7', '#06b6d4'];
-            gCtx.strokeStyle = lvlColors[(p2.level - 1) % lvlColors.length];
-            gCtx.lineWidth = 2;
-            gCtx.stroke();
-          }
-        }
-
+        gCtx.drawImage(graphBase, 0, 0);
         let curX = (currentData.dropCount / maxDrop) * (graphCanvas.width - 20) + 10;
         let curY = graphCanvas.height - (currentData.score / targetScale) * (graphCanvas.height - 20) - 5;
-
         gCtx.strokeStyle = '#f59e0b';
         gCtx.lineWidth = 1.5;
         gCtx.beginPath();
         gCtx.moveTo(curX, 0);
         gCtx.lineTo(curX, graphCanvas.height);
         gCtx.stroke();
-
         gCtx.fillStyle = '#ffffff';
         gCtx.beginPath();
         gCtx.arc(curX, curY, 3, 0, Math.PI * 2);
         gCtx.fill();
 
-        rCtx.clearRect(0, 0, replayCanvas.width, replayCanvas.height);
-        const boardState = replayBoardHistory[frameIndex];
-        if (boardState) {
-          for (let r = 0; r < ROWS; r++) {
-            for (let c = 0; c < COLS; c++) {
-              if (boardState[r][c] !== 0) {
-                rCtx.fillStyle = boardState[r][c];
-                rCtx.fillRect(c, r, 1, 1);
-              }
-            }
-          }
-        }
+        drawBoard(boardState, fallingPiece, fallingY);
 
         replayAnimationFrame = requestAnimationFrame(stepReplay);
       }
@@ -1901,6 +2238,7 @@
     function clearLines() {
       let linesCleared = 0;
       let clearedRows = [];
+
 
       for (let y = ROWS - 1; y >= 0; y--) {
         let isLineFull = true;
@@ -1954,7 +2292,7 @@
           isBonusActive = false;
         }
 
-        score += finalStepScore;
+        addScore(finalStepScore);
 
         const oldLevel = level;
         level = Math.floor(lines / 10) + 1;
@@ -1963,7 +2301,6 @@
         if (level > oldLevel) {
           SFX.levelUp();
           drawMysteryBackground(level);
-          startBGM();
         } else {
           SFX.clear(linesCleared, isAllClear);
         }
@@ -2327,6 +2664,16 @@
       document.getElementById('nextContainer').classList.toggle('hidden', !options.showNext);
       document.getElementById('virtualControls').classList.toggle('hidden', !options.touchControls);
       document.getElementById('btnToggleTouchMode').innerText = `MODE ${options.touchMode}`;
+      const hapticsToggle = document.getElementById('optTouchHaptics');
+      const hapticsLabel = document.getElementById('touchHapticsLabel');
+      const hapticsSupported = typeof navigator.vibrate === 'function';
+      if (hapticsToggle) {
+        hapticsToggle.checked = options.touchHaptics && hapticsSupported;
+        hapticsToggle.disabled = !hapticsSupported;
+      }
+      if (hapticsLabel) {
+        hapticsLabel.innerText = hapticsSupported ? 'TOUCH HAPTICS' : 'TOUCH HAPTICS (非対応)';
+      }
     }
 
     /**
@@ -2547,79 +2894,239 @@
       btn.addEventListener('mouseleave', endDrop);
     }
 
+    /*
+     * MODE 1/2 左右ボタン:
+     * - ボタン外から指がエリアへ入った瞬間にも有効化する
+     * - L/R の隙間は 0px。境界を越えた瞬間に方向が切り替わる
+     * - 両押しでは後から入った方向だけを有効にし、離したら先の方向へ戻る
+     * - 戻った瞬間は追加で1マス動かさず、壁寄せタイマーを数え直す
+     */
+    const lrMovePointers = new Map();
+    const lrExcludedPointers = new Set();
+    let lrMoveEntrySeq = 0;
+    let lrActiveZone = null;
+    let lrLongTimer = null;
+
+    function pulseTouchHaptics(pattern) {
+      if (options.touchHaptics && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(pattern);
+      }
+    }
+
+    function lrButton(zone) {
+      return document.getElementById(zone === 'left' ? 'btnLeft' : 'btnRight');
+    }
+
+    function lrZoneAt(x, y) {
+      if (!options.touchControls || (options.touchMode !== 1 && options.touchMode !== 2)) return null;
+      for (const zone of ['left', 'right']) {
+        const el = lrButton(zone);
+        if (!el) continue;
+        const r = el.getBoundingClientRect();
+        if (x >= r.left && x < r.right && y >= r.top && y <= r.bottom) return zone;
+      }
+      return null;
+    }
+
+    function lrWinner() {
+      let winner = null;
+      for (const [pointerId, state] of lrMovePointers) {
+        if (state.zone && (!winner || state.seq > winner.seq)) {
+          winner = { pointerId, zone: state.zone, seq: state.seq };
+        }
+      }
+      return winner;
+    }
+
+    function resetLRMoveState() {
+      lrMovePointers.clear();
+      lrExcludedPointers.clear();
+      lrActiveZone = null;
+      if (lrLongTimer) clearTimeout(lrLongTimer);
+      lrLongTimer = null;
+      for (const zone of ['left', 'right']) {
+        const el = lrButton(zone);
+        if (el) el.classList.remove('is-pressed', 'is-long-pressed');
+        setActionMonitorState(zone, 'none');
+      }
+    }
+
+    function refreshLRMoveState(reason, enteredPointerId = null, enteredZone = null) {
+      const winner = lrWinner();
+      const nextZone = winner ? winner.zone : null;
+
+      for (const zone of ['left', 'right']) {
+        const el = lrButton(zone);
+        if (el) el.classList.toggle('is-pressed', zone === nextZone);
+        if (zone !== nextZone) setActionMonitorState(zone, 'none');
+      }
+
+      if (nextZone === lrActiveZone) return;
+
+      if (lrLongTimer) clearTimeout(lrLongTimer);
+      lrLongTimer = null;
+      for (const zone of ['left', 'right']) {
+        const el = lrButton(zone);
+        if (el) el.classList.remove('is-long-pressed');
+      }
+      // 後押しに負けた指は、戻ったときに壁寄せを数え直せるようにする。
+      for (const [pointerId, state] of lrMovePointers) {
+        if (!winner || pointerId !== winner.pointerId) state.wallFired = false;
+      }
+
+      lrActiveZone = nextZone;
+      if (!winner) return;
+
+      setActionMonitorState(nextZone, 'press');
+      const isNewEntry = reason === 'enter' && winner.pointerId === enteredPointerId && winner.zone === enteredZone;
+      if (isNewEntry) {
+        pulseTouchHaptics(8);
+        if (gameStarted && !isPaused && !isGameOver) {
+          if (nextZone === 'left') moveLeft();
+          else moveRight();
+        }
+      }
+
+      const winnerState = lrMovePointers.get(winner.pointerId);
+      if (winnerState && !winnerState.wallFired) {
+        lrLongTimer = setTimeout(() => {
+          lrLongTimer = null;
+          const now = lrWinner();
+          if (!now || now.zone !== winner.zone) return;
+          const state = lrMovePointers.get(now.pointerId);
+          if (!state || state.wallFired) return;
+          state.wallFired = true;
+          const el = lrButton(now.zone);
+          if (el) el.classList.add('is-long-pressed');
+          setActionMonitorState(now.zone, 'hold');
+          pulseTouchHaptics(18);
+          if (gameStarted && !isPaused && !isGameOver) {
+            if (now.zone === 'left') hardMoveLeft();
+            else hardMoveRight();
+          }
+        }, LONG_PRESS_MS);
+      }
+    }
+
+    function isOtherTouchAction(target) {
+      return !!target.closest?.(
+        '#btnHoldCustom, #btnHoldRight, #btnRotCCW, #btnRotCW, #btnHardDrop, ' +
+        '#holdBox, .modal-overlay, .arcade-screen, .perf-monitor, button:not(#btnLeft):not(#btnRight), input'
+      );
+    }
+
+    function updateLRPointer(e, isPointerDown = false) {
+      if (!options.touchControls || (options.touchMode !== 1 && options.touchMode !== 2)) return;
+      if (!lrButton('left') || !lrButton('right')) return;
+      if (lrExcludedPointers.has(e.pointerId)) return;
+
+      let state = lrMovePointers.get(e.pointerId);
+      if (!state) {
+        if (!isPointerDown) return;
+        if (isOtherTouchAction(e.target)) {
+          lrExcludedPointers.add(e.pointerId);
+          return;
+        }
+        state = { zone: null, seq: 0, wallFired: false };
+        lrMovePointers.set(e.pointerId, state);
+      }
+
+      const zone = lrZoneAt(e.clientX, e.clientY);
+      if (zone && e.cancelable) e.preventDefault();
+      if (zone === state.zone) {
+        refreshLRMoveState('same');
+        return;
+      }
+      state.zone = zone;
+      state.seq = zone ? ++lrMoveEntrySeq : 0;
+      state.wallFired = false;
+      refreshLRMoveState(zone ? 'enter' : 'leave', e.pointerId, zone);
+    }
+
+    document.addEventListener('pointerdown', (e) => updateLRPointer(e, true), { passive: false });
+    document.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'mouse' && e.buttons === 0) return;
+      updateLRPointer(e);
+    }, { passive: false });
+    const endLRPointer = (e) => {
+      lrExcludedPointers.delete(e.pointerId);
+      if (!lrMovePointers.delete(e.pointerId)) return;
+      refreshLRMoveState('fallback');
+    };
+    document.addEventListener('pointerup', endLRPointer);
+    document.addEventListener('pointercancel', endLRPointer);
+
     function renderTouchControls() {
       const container = document.getElementById('virtualControls');
       if (!container) return;
       container.innerHTML = '';
 
+      container.classList.toggle('mode12', options.touchMode === 1 || options.touchMode === 2);
+      document.querySelector('.game-container')?.classList.toggle(
+        'touch-mode-12',
+        options.touchControls && (options.touchMode === 1 || options.touchMode === 2)
+      );
+      resetLRMoveState();
+
       if (options.touchMode === 1) {
-        // MODE 1: HOLDボタンをMODE2と同一配置・同一サイズに統一
+        // MODE 1: LANEと左HOLDをなくし、ボタン行を32px持ち上げる。右回転のみ。
         container.innerHTML = `
-          <div class="controls-row" style="position: relative; height: 110px; align-items: center;">
-            <div style="display: flex; gap: 4px; width: 105px; height: 100%; flex-shrink: 0; position: relative;">
-              <button class="touch-btn btn-hold-action" id="btnHoldCustom" style="position: absolute; bottom: 114px; left: 0; width: 105px; height: 110px; background: rgba(20, 30, 50, 0.95); border: 1.5px solid #38bdf8; color: #38bdf8; border-radius: 8px; font-weight: 900; font-size: 13px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;">
-                <span style="font-size: 18px;">⇄</span>
+          <div class="controls-row mode12">
+            <div class="lr-pair">
+              <button class="touch-btn" id="btnLeft">◀<br>L</button>
+              <button class="touch-btn" id="btnRight">R<br>▶</button>
+            </div>
+            <div aria-hidden="true"></div>
+            <div class="mode12-side">
+              <button class="touch-btn btn-hold-action mode12-hold" id="btnHoldRight">
+                <span style="font-size: 18px; line-height: 1;">⇄</span>
                 <span>HOLD</span>
               </button>
-              <button class="touch-btn" id="btnLeft" style="flex: 1; border-radius: 8px; font-size: 13px;">◀<br>L</button>
-              <button class="touch-btn" id="btnRight" style="flex: 1; border-radius: 8px; font-size: 13px;">R<br>▶</button>
-            </div>
-            <div id="touchLaneContainer" style="display: flex; justify-content: center; align-items: center; flex-shrink: 0; width: 112px; height: 110px; overflow: hidden; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2); background: rgba(2,6,23,0.95);">
-              <span style="font-size: 9px; color: #38bdf8; font-family: monospace;">LANE</span>
-            </div>
-            <div style="width: 105px; height: 100%; flex-shrink: 0;">
-              <button class="touch-btn" id="btnRotCW" style="background: rgba(20, 30, 50, 0.95); border: 1.5px solid #f59e0b; color: #f59e0b; border-radius: 10px; width: 100%; height: 100%; font-weight: 900; font-size: 13px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;">
+              <button class="touch-btn mode12-rotate" id="btnRotCW" style="border: 1.5px solid #f59e0b; color: #f59e0b;">
                 <span style="font-size: 22px;">↻</span>
                 <span>ROTATE</span>
               </button>
             </div>
           </div>
-          <div style="width: 100%; margin-top: 4px;">
-            <button class="touch-btn" id="btnHardDrop" style="background: rgba(56, 189, 248, 0.2); border: 1.5px solid rgba(56, 189, 248, 0.6); color: #f8fafc; border-radius: 8px; width: 100%; height: 38px; font-weight: bold; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 12px; box-shadow: inset 0 0 10px rgba(56,189,248,0.15);">
-              <span style="font-size: 12px; color: #38bdf8;">▼▼▼</span>
-              <span style="font-weight: 900; letter-spacing: 1px;">DROP</span>
-              <span style="font-size: 9px; color: #94a3b8; background: rgba(0,0,0,0.4); padding: 2px 8px; border-radius: 10px;">(短押し: HARD / 長押し: SOFT)</span>
-              <span style="font-size: 12px; color: #38bdf8;">▼▼▼</span>
-            </button>
-          </div>
+          <button class="touch-btn mode12-drop" id="btnHardDrop">
+            <span style="font-size: 12px; color: #38bdf8;">▼▼▼</span>
+            <span style="font-weight: 900; letter-spacing: 1px;">DROP</span>
+            <span style="font-size: 9px; color: #94a3b8; background: rgba(0,0,0,0.4); padding: 2px 8px; border-radius: 10px;">(短押し: HARD / 長押し: SOFT)</span>
+            <span style="font-size: 12px; color: #38bdf8;">▼▼▼</span>
+          </button>
         `;
       } else if (options.touchMode === 2) {
+        // MODE 2: MODE 1と同じ配置バランス。中央に左回転、左列はボタン＋上下フリック。
         container.innerHTML = `
-          <div class="controls-row" style="position: relative; height: 110px; align-items: center; display: flex; gap: 4px; justify-content: center;">
-            <div id="flickMoveArea" style="display: flex; gap: 4px; width: 105px; height: 100%; flex-shrink: 0; position: relative; touch-action: none;">
-              <button class="touch-btn btn-hold-action" id="btnHoldCustom" style="position: absolute; bottom: 114px; left: 0; width: 105px; height: 110px; background: rgba(20, 30, 50, 0.95); border: 1.5px solid #38bdf8; color: #38bdf8; border-radius: 8px; font-weight: 900; font-size: 13px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;">
-                <span style="font-size: 18px;">⇄</span>
-                <span>HOLD</span>
-              </button>
-              <button class="touch-btn" id="btnLeft" style="flex: 1; border-radius: 8px; font-size: 13px; pointer-events: auto;">◀<br>L</button>
-              <button class="touch-btn" id="btnRight" style="flex: 1; border-radius: 8px; font-size: 13px; pointer-events: auto;">R<br>▶</button>
+          <div class="controls-row mode12">
+            <div id="flickMoveArea" class="lr-pair">
+              <button class="touch-btn" id="btnLeft">◀<br>L</button>
+              <button class="touch-btn" id="btnRight">R<br>▶</button>
             </div>
-            <button class="touch-btn" id="btnRotCCW" style="display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; flex-shrink: 0; width: 112px; height: 110px; overflow: hidden; border-radius: 8px; border: 1.5px solid #a855f7; background: rgba(20, 15, 45, 0.95); color: #c084fc; font-weight: 900; font-size: 12px; position: relative; padding: 0;">
+            <button class="touch-btn mode12-rotate" id="btnRotCCW" style="border: 1.5px solid #a855f7; color: #c084fc; overflow: hidden; padding: 0;">
               <span style="font-size: 22px;">↺</span>
               <span>ROTATE</span>
               <span style="font-size: 9px; color: #38bdf8; font-family: monospace; opacity: 0.8;">(CCW)</span>
             </button>
-            <div style="width: 105px; height: 100%; flex-shrink: 0; position: relative;">
-              <button class="touch-btn btn-hold-action" id="btnHoldRight" style="position: absolute; bottom: 114px; left: 0; width: 105px; height: 110px; background: rgba(20, 30, 50, 0.95); border: 1.5px solid #38bdf8; color: #38bdf8; border-radius: 8px; font-weight: 900; font-size: 13px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;">
-                <span style="font-size: 18px;">⇄</span>
+            <div class="mode12-side">
+              <button class="touch-btn btn-hold-action mode12-hold" id="btnHoldRight">
+                <span style="font-size: 18px; line-height: 1;">⇄</span>
                 <span>HOLD</span>
               </button>
-              <button class="touch-btn" id="btnRotCW" style="background: rgba(20, 30, 50, 0.95); border: 1.5px solid #f59e0b; color: #f59e0b; border-radius: 10px; width: 100%; height: 100%; font-weight: 900; font-size: 13px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;">
+              <button class="touch-btn mode12-rotate" id="btnRotCW" style="border: 1.5px solid #f59e0b; color: #f59e0b;">
                 <span style="font-size: 22px;">↻</span>
                 <span>ROTATE</span>
               </button>
             </div>
           </div>
-          <div style="width: 100%; margin-top: 4px;">
-            <button class="touch-btn" id="btnHardDrop" style="background: rgba(56, 189, 248, 0.2); border: 1.5px solid rgba(56, 189, 248, 0.6); color: #f8fafc; border-radius: 8px; width: 100%; height: 38px; font-weight: bold; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 12px; box-shadow: inset 0 0 10px rgba(56,189,248,0.15);">
-              <span style="font-size: 12px; color: #38bdf8;">▼▼▼</span>
-              <span style="font-weight: 900; letter-spacing: 1px;">DROP</span>
-              <span style="font-size: 9px; color: #94a3b8; background: rgba(0,0,0,0.4); padding: 2px 8px; border-radius: 10px;">(短押し: HARD / 長押し: SOFT)</span>
-              <span style="font-size: 12px; color: #38bdf8;">▼▼▼</span>
-            </button>
-          </div>
+          <button class="touch-btn mode12-drop" id="btnHardDrop">
+            <span style="font-size: 12px; color: #38bdf8;">▼▼▼</span>
+            <span style="font-weight: 900; letter-spacing: 1px;">DROP</span>
+            <span style="font-size: 9px; color: #94a3b8; background: rgba(0,0,0,0.4); padding: 2px 8px; border-radius: 10px;">(短押し: HARD / 長押し: SOFT)</span>
+            <span style="font-size: 12px; color: #38bdf8;">▼▼▼</span>
+          </button>
         `;
-        setupFlickArea('flickMoveArea');
+        setupFlickArea('flickMoveArea', { buttonMoveHandled: true });
       } else if (options.touchMode === 3) {
         // MODE 3: CCWボタンを無効化
         container.innerHTML = `
@@ -2702,19 +3209,7 @@
         setupFlickArea('flickMoveAreaMode4');
       }
 
-      bindPressAndHoldMove(
-        'btnLeft',
-        'left',
-        () => { if (gameStarted && !isPaused && !isGameOver) moveLeft(); },
-        () => { if (gameStarted && !isPaused && !isGameOver) hardMoveLeft(); }
-      );
-
-      bindPressAndHoldMove(
-        'btnRight',
-        'right',
-        () => { if (gameStarted && !isPaused && !isGameOver) moveRight(); },
-        () => { if (gameStarted && !isPaused && !isGameOver) hardMoveRight(); }
-      );
+      // MODE 1/2 の左右はスライドイン対応の共通トラッカーで処理する。
 
       bindInstantPress('btnRotCW', 'rotCW', () => {
         if (gameStarted && !isPaused && !isGameOver) rotatePiece(1);
@@ -2735,7 +3230,7 @@
       setupDropButton('btnHardDrop');
     }
 
-    function setupFlickArea(areaId) {
+    function setupFlickArea(areaId, flickOptions = {}) {
       const area = document.getElementById(areaId);
       if (!area) return;
 
@@ -2775,6 +3270,7 @@
 
       area.addEventListener('touchstart', (e) => {
         if (activeTouchId !== null) return;
+        if (e.target.closest?.('.btn-hold-action')) return;
         const touch = e.changedTouches[0];
         activeTouchId = touch.identifier;
         touchStartX = touch.clientX;
@@ -2808,6 +3304,11 @@
             swipeTime = performance.now();
 
             if (Math.abs(diffX) >= Math.abs(diffY)) {
+              if (flickOptions.buttonMoveHandled) {
+                // MODE 2 の左右移動はボタン進入トラッカーが処理済み。二重入力を避ける。
+                swipeDir = 'button';
+                return;
+              }
               swipeDir = diffX > 0 ? 'right' : 'left';
               setActionMonitorState(swipeDir, 'press');
               if (gameStarted && !isPaused && !isGameOver && piece) {
@@ -2953,7 +3454,7 @@
         const nextGridY = Math.floor(nextPixelY / BLOCK_SIZE);
 
         if (isSoftDropping && nextGridY > piece.gridY) {
-          score += (nextGridY - piece.gridY);
+          addScore(nextGridY - piece.gridY);
           updateUI();
         }
 
@@ -3389,6 +3890,7 @@
           if (options.music) startBGM();
           else stopBGM();
         }
+        if (optionKey === 'touchControls') renderTouchControls();
         updateUI();
       });
     }
@@ -3397,6 +3899,12 @@
     bindOption('optMusic', 'music');
     bindOption('optPerf', 'perf');
     bindOption('optTouchControls', 'touchControls');
+    document.getElementById('optTouchHaptics')?.addEventListener('change', e => {
+      options.touchHaptics = e.target.checked;
+      safeSetStorage('combotime-touch-haptics', options.touchHaptics ? '1' : '0');
+      if (options.touchHaptics) pulseTouchHaptics(12);
+      updateUI();
+    });
     bindOption('optNext', 'showNext');
     bindOption('optHold', 'enableHold');
     bindOption('optCombo', 'enableCombo');
@@ -3421,6 +3929,7 @@
         scores.sort((a, b) => b.score - a.score);
         scores = scores.slice(0, 5);
         saveHighScores(currentDifficulty, scores);
+        clearInProgress();
       } catch (e) {}
 
       returnToTitle();
@@ -3487,8 +3996,36 @@
       document.getElementById('optionsModal').classList.add('active');
     });
 
+    // 前回クラッシュ等で残った進行中スコアがあれば、登録画面から復旧する
+    (function recoverInProgress() {
+      const saved = safeGetStorage('combotime_inprogress', null);
+      if (!saved || typeof saved.score !== 'number') return;
+      const scores = getHighScores(saved.difficulty);
+      const lowest = scores.length > 0 ? scores[scores.length - 1].score : 0;
+      if (saved.score <= lowest) { clearInProgress(); return; }
+      currentDifficulty = saved.difficulty;
+      score = saved.score;
+      level = saved.level;
+      maxCombo = saved.maxCombo;
+      const initialScreen = document.getElementById('initialInputScreen');
+      initialScreen.classList.remove('hidden');
+      initialScreen.classList.add('active');
+      document.getElementById('finalScoreText').innerText = 'SCORE: ' + score + ' (RECOVERED)';
+      document.getElementById('finalStatsText').innerText = `LEVEL: ${level} | MAX COMBO: ${maxCombo}`;
+      document.getElementById('initialEntryContainer').classList.remove('hidden');
+      document.getElementById('backToTitleContainer').classList.add('hidden');
+      initials = ['A', 'A', 'A'];
+      initialIndex = 0;
+      updateInitialDisplay();
+    })();
+
+    window.addEventListener('beforeunload', () => {
+      if (gameStarted && !isGameOver) saveInProgress();
+    });
+
     updateBoardDimensions();
     renderTouchControls();
+    updateUI();
     draw();
     requestAnimationFrame(update);
   </script>
