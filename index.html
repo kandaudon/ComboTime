@@ -283,10 +283,10 @@
       border-radius: 0;
       font-size: 13px;
     }
-    .lr-pair .touch-btn:first-child {
+    .lr-pair #btnLeft {
       border-radius: 8px 0 0 8px;
     }
-    .lr-pair .touch-btn:last-child {
+    .lr-pair #btnRight {
       border-left: 0;
       border-radius: 0 8px 8px 0;
     }
@@ -317,6 +317,10 @@
       justify-content: center;
       gap: 2px;
       z-index: 4;
+    }
+    .mode12-hold-left {
+      left: 0;
+      right: auto;
     }
     .mode12-rotate {
       background: rgba(20, 30, 50, 0.95);
@@ -3069,10 +3073,14 @@
       resetLRMoveState();
 
       if (options.touchMode === 1) {
-        // MODE 1: LANEと左HOLDをなくし、ボタン行を32px持ち上げる。右回転のみ。
+        // MODE 1: LANEをなくし、ボタン行を32px持ち上げる。左右HOLD、右回転のみ。
         container.innerHTML = `
           <div class="controls-row mode12">
             <div class="lr-pair">
+              <button class="touch-btn btn-hold-action mode12-hold mode12-hold-left" id="btnHoldCustom">
+                <span style="font-size: 18px; line-height: 1;">⇄</span>
+                <span>HOLD</span>
+              </button>
               <button class="touch-btn" id="btnLeft">◀<br>L</button>
               <button class="touch-btn" id="btnRight">R<br>▶</button>
             </div>
@@ -3096,10 +3104,14 @@
           </button>
         `;
       } else if (options.touchMode === 2) {
-        // MODE 2: MODE 1と同じ配置バランス。中央に左回転、左列はボタン＋上下フリック。
+        // MODE 2: MODE 1と同じ配置バランス。左右HOLD、中央に左回転、左列はボタン＋上下フリック。
         container.innerHTML = `
           <div class="controls-row mode12">
             <div id="flickMoveArea" class="lr-pair">
+              <button class="touch-btn btn-hold-action mode12-hold mode12-hold-left" id="btnHoldCustom">
+                <span style="font-size: 18px; line-height: 1;">⇄</span>
+                <span>HOLD</span>
+              </button>
               <button class="touch-btn" id="btnLeft">◀<br>L</button>
               <button class="touch-btn" id="btnRight">R<br>▶</button>
             </div>
